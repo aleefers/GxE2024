@@ -79,8 +79,17 @@ and dropout.
 
 This exists so the model is *fully described by a small struct*. It gets saved
 into the checkpoint, so loading never has to guess the shape of the weights it's
-restoring — a mismatch between the config used at save time and at load time is
-the single most common way to corrupt a model silently.
+restoring.
+
+Most config/weight mismatches are caught loudly: `load_state_dict` defaults to
+`strict=True` and raises on any missing key, extra key, or shape mismatch, so a
+wrong `n_layer`, `n_embd` or `block_size` crashes immediately. The one to watch
+is **`n_head`**, which changes no parameter shape anywhere — `qkv` is
+`Linear(n_embd, 3*n_embd)` regardless of head count, and only the `.view()` that
+splits heads differs. Loading 4-head weights into an 8-head config therefore
+succeeds silently and computes something else (measured on the reference run:
+val 2.019 -> 2.065). Storing the config in the checkpoint is what makes that
+unrepresentable.
 
 The constraint that matters: `n_embd` must be divisible by `n_head`, because the
 width is split evenly across heads.
@@ -366,9 +375,19 @@ universal in LLM training.
 
 The checkpoint stores three things together: the config, the tokenizer's
 character list, and the weights. Saving the vocabulary alongside the weights is
-not optional — if the corpus changed and the character set drifted, the same
-integer ids would silently mean different characters, and you'd get fluent
-gibberish with no error message.
+not optional. If the corpus changed and the character set drifted, `tok_emb`
+still has shape `(vocab_size, n_embd)` — so `strict=True` loading passes without
+complaint — but the same integer ids now mean different characters. The output
+is structurally intact and completely unreadable, the model's learned patterns
+rendered through a scrambled alphabet:
+
+```
+ROMEO:QHUjNzYXRyJSa,M,XaJZPXM,VYXM,VXlVXhYZXhTVcjj:EbsEf;UjWzYXhyVXMJXDzM
+```
+
+Note the recurring `XM`/`Xh` motifs and the colon-then-linebreak pattern: that is
+learned Shakespeare structure, mapped onto the wrong characters. No exception is
+raised at any point.
 
 ---
 
