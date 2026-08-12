@@ -1,0 +1,5 @@
+# minigpt artifacts
+input.txt
+*.pt
+__pycache__/
+*.pyc
