@@ -30,6 +30,30 @@ python minigpt.py sample --temperature 0.5 --top-k 20 --max-new-tokens 1000
 
 Any UTF-8 text file works: `--data mytext.txt`.
 
+### What to expect
+
+A reference run with the defaults (4 layers, 128-dim, 0.82M parameters, 2000
+steps, ~8 minutes on 4 CPU threads):
+
+```
+step     0 | train 4.2177 | val 4.2173
+step   500 | train 2.3493 | val 2.3684
+step  1000 | train 2.1308 | val 2.1664
+step  1500 | train 1.9988 | val 2.0663
+step  1999 | train 1.9381 | val 2.0087
+```
+
+At val ≈ 2.0 the model has clearly learned the *structure* of the corpus —
+capitalized speaker names followed by a colon, blank-line stanza breaks,
+plausible word and line lengths — while most individual words are still not real
+English. Train and val fall together throughout, so nothing is overfitting yet;
+this model is too small for the data, not too big. Push toward the ~1.5 range
+with more capacity and more steps:
+
+```bash
+python minigpt.py train --n-layer 6 --n-head 6 --n-embd 384 --block-size 256 --steps 5000
+```
+
 ---
 
 ## The one idea everything else serves
